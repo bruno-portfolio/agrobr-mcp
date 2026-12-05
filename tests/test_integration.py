@@ -15,6 +15,9 @@ EXPECTED_TOOLS = {
     "clima",
     "desmatamento",
     "queimadas",
+    "credito_rural",
+    "zoneamento_agricola",
+    "cadastro_rural",
     "listar_produtos",
     "health_check",
 }

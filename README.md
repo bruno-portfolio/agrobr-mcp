@@ -85,7 +85,7 @@ Add to `claude_desktop_config.json`:
 
 ## Tools
 
-14 tools available out of the box:
+17 tools available out of the box:
 
 ### Prices & Market
 
@@ -113,6 +113,14 @@ Add to `claude_desktop_config.json`:
 | `clima` | Climate data by state — temperature, precipitation, radiation (NASA POWER) |
 | `desmatamento` | Deforestation polygons (PRODES for the previous calendar year, falling back one more year when empty) and alerts (DETER, last 15 days) by biome, with optional year and state filters, up to 2,000 records (INPE) |
 | `queimadas` | Fire hotspots of one day by municipality and biome, reference satellite (INPE) |
+
+### Credit & Territory
+
+| Tool | Description |
+|------|-------------|
+| `credito_rural` | Rural credit contracts, financed amount and area by product, purpose, state, or program (BCB/SICOR) |
+| `zoneamento_agricola` | Agricultural climate risk zoning (ZARC) by crop, state, and municipality (MAPA/Embrapa) |
+| `cadastro_rural` | Rural environmental registry (CAR/SICAR) properties by state, municipality, status, type, and area (SICAR/SFB) |
 
 ### Meta
 
@@ -201,7 +209,7 @@ docker build -t agrobr-mcp .
 docker run --rm -i agrobr-mcp
 ```
 
-### 14 tools disponíveis
+### 17 tools disponíveis
 
 - **preco_diario** — Preço spot de commodities agrícolas (CEPEA/ESALQ)
 - **futuros_b3** — Ajustes diários de futuros agrícolas na B3 (por padrão, o último pregão publicado)
@@ -215,6 +223,9 @@ docker run --rm -i agrobr-mcp
 - **clima** — Dados climáticos por UF (NASA POWER)
 - **desmatamento** — Polígonos de desmatamento (PRODES do ano anterior ao corrente, recuando mais um ano se vier vazio) e alertas (DETER, últimos 15 dias) por bioma, com filtros opcionais de ano e UF, até 2.000 registros (INPE)
 - **queimadas** — Focos de calor de um dia por município e bioma, satélite de referência (INPE)
+- **credito_rural** — Crédito rural por produto, finalidade, UF ou programa (BCB/SICOR)
+- **zoneamento_agricola** — Tábua de Zoneamento Agrícola de Risco Climático (ZARC) por cultura, UF e município (MAPA/Embrapa)
+- **cadastro_rural** — Cadastro Ambiental Rural (CAR/SICAR) de imóveis rurais por UF e filtros (SICAR/SFB)
 - **listar_produtos** — Lista produtos válidos por tool
 - **health_check** — Status das fontes de dados
 

@@ -21,6 +21,7 @@ DATASET_DA_TOOL = {
     "serie_historica_safra": "serie_historica_safra",
     "rebanho": "pecuaria_municipal",
     "exportacao": "exportacao",
+    "credito_rural": "credito_rural",
 }
 
 CHAMADA_COM_PRODUTO_INVALIDO = [
@@ -37,6 +38,7 @@ CHAMADA_COM_PRODUTO_INVALIDO = [
     ),
     ("rebanho", "agrobr.datasets.pecuaria_municipal", {"produto": "inexistente"}),
     ("exportacao", "agrobr.datasets.exportacao", {"produto": "inexistente"}),
+    ("credito_rural", "agrobr.datasets.credito_rural", {"produto": "inexistente"}),
 ]
 
 

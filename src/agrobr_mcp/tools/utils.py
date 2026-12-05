@@ -17,6 +17,9 @@ DATASET_BY_TOOL = {
     "serie_historica_safra": "serie_historica_safra",
     "rebanho": "pecuaria_municipal",
     "exportacao": "exportacao",
+    "credito_rural": "credito_rural",
+    "zoneamento_agricola": "zoneamento_agricola",
+    "cadastro_rural": "cadastro_rural",
 }
 
 

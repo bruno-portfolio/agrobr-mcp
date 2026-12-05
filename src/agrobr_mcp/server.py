@@ -1,6 +1,6 @@
 from mcp.server import MCPServer
 
-from agrobr_mcp.tools import clima, meta, precos, safra
+from agrobr_mcp.tools import clima, credito, meta, precos, safra, territorio
 
 mcp = MCPServer(
     "agrobr",
@@ -11,6 +11,8 @@ mcp = MCPServer(
 precos.register(mcp)
 safra.register(mcp)
 clima.register(mcp)
+credito.register(mcp)
+territorio.register(mcp)
 meta.register(mcp)
 
 

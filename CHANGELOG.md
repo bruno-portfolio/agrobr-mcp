@@ -1,5 +1,14 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- `credito_rural`: BCB/SICOR rural credit by crop, contracts and amount financed by state or summed
+  by program, for `custeio`, `investimento` or `comercializacao`. Defaults to the season in progress
+  (July to June), falling back to the previous one when empty, and states the months covered while
+  the season is open.
+
 ## [0.2.0] - 2026-10-10
 
 ### Added

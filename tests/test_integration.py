@@ -12,6 +12,7 @@ EXPECTED_TOOLS = {
     "serie_historica_safra",
     "rebanho",
     "exportacao",
+    "credito_rural",
     "clima",
     "desmatamento",
     "queimadas",

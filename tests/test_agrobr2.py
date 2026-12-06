@@ -5,7 +5,7 @@ from unittest import mock
 
 import pandas as pd
 import pytest
-from agrobr import datasets
+from agrobr import datasets, normalize
 from agrobr.exceptions import InvalidParameterError
 from mcp.server import mcpserver
 
@@ -21,6 +21,7 @@ DATASET_DA_TOOL = {
     "serie_historica_safra": "serie_historica_safra",
     "rebanho": "pecuaria_municipal",
     "exportacao": "exportacao",
+    "credito_rural": "credito_rural",
 }
 
 CHAMADA_COM_PRODUTO_INVALIDO = [
@@ -37,6 +38,7 @@ CHAMADA_COM_PRODUTO_INVALIDO = [
     ),
     ("rebanho", "agrobr.datasets.pecuaria_municipal", {"produto": "inexistente"}),
     ("exportacao", "agrobr.datasets.exportacao", {"produto": "inexistente"}),
+    ("credito_rural", "agrobr.datasets.credito_rural", {"produto": "inexistente"}),
 ]
 
 
@@ -503,3 +505,152 @@ async def test_exportacao_fallback_aponta_a_pagina_de_licencas(
         response = await mcp_server._tool_manager._tools["exportacao"].fn(produto="soja")
 
     assert "confira o uso em https://www.agrobr.dev/docs/licenses/)" in response
+
+
+def _credito(safra: str, linhas: list[tuple[str, str | None, int, float]]) -> pd.DataFrame:
+    ufs, programas, contratos, valores = zip(*linhas, strict=True)
+    return pd.DataFrame(
+        {
+            "safra": [safra] * len(linhas),
+            "uf": list(ufs),
+            "programa": list(programas),
+            "qtd_contratos": pd.array(contratos, dtype="Int64"),
+            "valor": list(valores),
+        }
+    )
+
+
+@pytest.mark.asyncio
+async def test_credito_rural_safra_em_curso_ordena_por_valor_e_avisa(
+    mcp_server: mcpserver.MCPServer,
+) -> None:
+    safra = normalize.safra_atual()
+    credito = _credito(
+        safra,
+        [
+            ("GO", None, 1688, 1317713000.4),
+            ("MT", None, 863, NULO),
+            ("PR", None, 22598, 3872317000.6),
+        ],
+    )
+    meta = SimpleNamespace(source_details={"meses_cobertos": ["2026-07", "2026-08", "2026-09"]})
+    with mock.patch(
+        "agrobr.datasets.credito_rural", autospec=True, return_value=(credito, meta)
+    ) as fetcher:
+        response = await mcp_server._tool_manager._tools["credito_rural"].fn(produto="soja")
+
+    fetcher.assert_awaited_once_with(
+        "soja", safra=safra, finalidade="custeio", uf=None, agregacao="uf", return_meta=True
+    )
+    assert f"Crédito Rural {safra} — Soja (custeio, Brasil, por UF)" in response
+    linhas = [
+        re.search(linha, response, re.M)
+        for linha in (
+            r"^\s*PR\s+22598\s+3872317001\s*$",
+            r"^\s*GO\s+1688\s+1317713000\s*$",
+            r"^\s*MT\s+863\s+<NA>\s+valor: 1 de 1$",
+        )
+    ]
+    assert all(linhas)
+    assert [linha.start() for linha in linhas] == sorted(linha.start() for linha in linhas)
+    assert (
+        "Total: 25,149 contratos; R$ 5,190,030,001.00 "
+        "(soma das parcelas publicadas; faltam 1 de 3)" in response
+    )
+    assert "Safra em curso: cobre de 2026-07 a 2026-09" in response
+    assert "e+" not in response
+    assert not response.startswith("Erro")
+
+
+@pytest.mark.asyncio
+async def test_credito_rural_safra_em_curso_vazia_recua_uma_safra(
+    mcp_server: mcpserver.MCPServer,
+) -> None:
+    atual = normalize.safra_atual()
+    anterior = normalize.safra_anterior(atual)
+    credito = _credito(anterior, [("MG", None, 10, 1000.0)])
+    sem_aviso = SimpleNamespace(source_details={})
+    with mock.patch(
+        "agrobr.datasets.credito_rural",
+        autospec=True,
+        side_effect=[(credito.iloc[:0], sem_aviso), (credito, sem_aviso)],
+    ) as fetcher:
+        response = await mcp_server._tool_manager._tools["credito_rural"].fn(
+            produto="cafe", finalidade="investimento", uf=" mg "
+        )
+
+    assert [chamada.kwargs["safra"] for chamada in fetcher.await_args_list] == [atual, anterior]
+    assert fetcher.await_args.kwargs["uf"] == "MG"
+    assert fetcher.await_args.kwargs["finalidade"] == "investimento"
+    assert f"Crédito Rural {anterior} — Cafe (investimento, MG, por UF)" in response
+    assert "Safra em curso" not in response
+    assert not response.startswith("Erro")
+
+
+@pytest.mark.asyncio
+async def test_credito_rural_sem_registro_nas_duas_safras(
+    mcp_server: mcpserver.MCPServer,
+) -> None:
+    vazio = _credito("2025/26", [("MT", None, 1, 1.0)]).iloc[:0]
+    with mock.patch(
+        "agrobr.datasets.credito_rural",
+        autospec=True,
+        return_value=(vazio, SimpleNamespace(source_details={})),
+    ) as fetcher:
+        response = await mcp_server._tool_manager._tools["credito_rural"].fn(
+            produto="soja", finalidade="investimento"
+        )
+
+    assert fetcher.await_count == 2
+    assert "Nenhum dado disponível" in response
+    assert not response.startswith("Erro")
+
+
+@pytest.mark.asyncio
+async def test_credito_rural_por_programa_soma_as_ufs(mcp_server: mcpserver.MCPServer) -> None:
+    credito = _credito(
+        "2025/26",
+        [
+            ("MT", "PRONAF", 10, 100.25),
+            ("PR", "PRONAF", 20, 200.50),
+            ("MT", "PRONAMP", 5, 1000.0),
+        ],
+    )
+    with mock.patch(
+        "agrobr.datasets.credito_rural",
+        autospec=True,
+        return_value=(credito, SimpleNamespace(source_details={})),
+    ) as fetcher:
+        response = await mcp_server._tool_manager._tools["credito_rural"].fn(
+            produto="soja", safra="2025/2026", agregacao="programa"
+        )
+
+    fetcher.assert_awaited_once_with(
+        "soja",
+        safra="2025/2026",
+        finalidade="custeio",
+        uf=None,
+        agregacao="programa",
+        return_meta=True,
+    )
+    assert "Crédito Rural 2025/26 — Soja (custeio, Brasil, por programa)" in response
+    pronamp = re.search(r"^\s*PRONAMP\s+5\s+1000\s*$", response, re.M)
+    pronaf = re.search(r"^\s*PRONAF\s+30\s+301\s*$", response, re.M)
+    assert pronamp and pronaf and pronamp.start() < pronaf.start()
+    assert "Total: 35 contratos; R$ 1,300.75" in response
+    assert "MT" not in response
+    assert not response.startswith("Erro")
+
+
+@pytest.mark.asyncio
+async def test_credito_rural_agregacao_fora_da_lista_nao_consulta(
+    mcp_server: mcpserver.MCPServer,
+) -> None:
+    with mock.patch("agrobr.datasets.credito_rural", autospec=True) as fetcher:
+        response = await mcp_server._tool_manager._tools["credito_rural"].fn(
+            produto="soja", agregacao="registro"
+        )
+
+    fetcher.assert_not_awaited()
+    assert "Agregação 'registro' inválida. Use: uf, programa." in response
+    assert not response.startswith("Erro")

@@ -85,7 +85,7 @@ Add to `claude_desktop_config.json`:
 
 ## Tools
 
-14 tools available out of the box:
+15 tools available out of the box:
 
 ### Prices & Market
 
@@ -94,6 +94,7 @@ Add to `claude_desktop_config.json`:
 | `preco_diario` | Daily spot prices for agricultural commodities (CEPEA/ESALQ) |
 | `futuros_b3` | Daily settlement prices for agricultural futures on B3 exchange (latest published session by default) |
 | `exportacao` | Agricultural exports summed by month, by product and state of origin (Comex Stat; ABIOVE fallback) |
+| `credito_rural` | Rural credit by crop — contracts and amount financed by state or program, season in progress by default (BCB/SICOR) |
 
 ### Production & Crop
 
@@ -201,11 +202,12 @@ docker build -t agrobr-mcp .
 docker run --rm -i agrobr-mcp
 ```
 
-### 14 tools disponíveis
+### 15 tools disponíveis
 
 - **preco_diario** — Preço spot de commodities agrícolas (CEPEA/ESALQ)
 - **futuros_b3** — Ajustes diários de futuros agrícolas na B3 (por padrão, o último pregão publicado)
 - **exportacao** — Exportações agrícolas somadas por mês, por produto e UF de origem (Comex Stat; ABIOVE como reserva)
+- **credito_rural** — Crédito rural por produto: contratos e valor financiado por UF ou programa, por padrão a safra em curso (BCB/SICOR)
 - **estimativa_safra** — Estimativa de safra por UF, por padrão a safra mais recente com dado (CONAB/IBGE)
 - **producao_anual** — Produção histórica por UF (IBGE PAM)
 - **balanco** — Balanço de oferta e demanda (CONAB)

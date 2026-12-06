@@ -4,6 +4,7 @@ from mcp.server import MCPServer
 
 from agrobr_mcp.config import logger
 from agrobr_mcp.tools.utils import (
+    VALID_UFS,
     df_to_text,
     products,
     somar_publicado,
@@ -118,3 +119,85 @@ def register(mcp: MCPServer) -> None:
         except Exception as e:
             logger.exception("exportacao(%s, %s, %s) failed", produto, ano, uf)
             return f"Erro ao buscar exportação de '{produto}': {type(e).__name__}: {e}"
+
+    @mcp.tool()
+    @with_products("credito_rural")
+    async def credito_rural(
+        produto: str,
+        safra: str = "",
+        finalidade: str = "custeio",
+        uf: str = "",
+        agregacao: str = "uf",
+    ) -> str:
+        """Rural credit by crop: contracts and amount financed by state or program (BCB/SICOR).
+
+        Products: {products}.
+        The BCB query can take about a minute.
+
+        Args:
+            produto: Crop name (e.g. "soja", "cafe")
+            safra: Crop season, July to June, in "YYYY/YY" format (default: season in
+                progress, falling back to the previous one when empty)
+            finalidade: "custeio", "investimento" or "comercializacao". Investment is
+                recorded by financed item, so soja and milho usually have none.
+            uf: State abbreviation (e.g. "MT"). Empty = Brazil.
+            agregacao: "uf" (by state) or "programa" (by credit program, such as PRONAF
+                and PRONAMP; summed over the states when uf is empty)
+        """
+        try:
+            from agrobr import datasets, normalize
+
+            if agregacao not in ("uf", "programa"):
+                return f"Agregação '{agregacao}' inválida. Use: uf, programa."
+            uf_ref = uf.strip().upper() or None
+            atual = normalize.safra_atual()
+            for safra_ref in (safra,) if safra else (atual, normalize.safra_anterior(atual)):
+                df, meta = await datasets.credito_rural(
+                    produto,
+                    safra=safra_ref,
+                    finalidade=finalidade,
+                    uf=uf_ref,
+                    agregacao=agregacao,
+                    return_meta=True,
+                )
+                if not df.empty:
+                    break
+            safra_ref = safra_ref if df.empty else df["safra"].iloc[0]
+            titulo = (
+                f"Crédito Rural {safra_ref} — {produto.title()} "
+                f"({finalidade}, {uf_ref or 'Brasil'}, por {agregacao.replace('uf', 'UF')})"
+            )
+            if df.empty:
+                return df_to_text(df, title=titulo, source="BCB/SICOR")
+            tabela = somar_publicado(
+                df.fillna({agregacao: "não informado"}), [agregacao], ["qtd_contratos", "valor"]
+            ).sort_values("valor", ascending=False)
+            tabela["valor"] = tabela["valor"].round().astype("Int64")
+            total = "Total: " + "; ".join(
+                [
+                    total_publicado(df["qtd_contratos"], "{:,.0f} contratos", "contratos"),
+                    total_publicado(df["valor"], "R$ {:,.2f}", "valor"),
+                ]
+            )
+            meses = meta.source_details.get("meses_cobertos")
+            em_curso = (
+                f"\nSafra em curso: cobre de {meses[0]} a {meses[-1]}; os totais mudam até junho."
+                if meses
+                else ""
+            )
+            return df_to_text(
+                tabela,
+                title=titulo,
+                source="BCB/SICOR",
+                max_rows=len(VALID_UFS),
+                note=total + em_curso,
+            )
+        except ValueError:
+            return (
+                f"Produto '{produto}', safra '{safra}', finalidade '{finalidade}' ou UF '{uf}' "
+                f"inválido. Produtos: {products('credito_rural')}. "
+                "Safra: YYYY/YY. Finalidades: custeio, investimento, comercializacao."
+            )
+        except Exception as e:
+            logger.exception("credito_rural(%s, %s, %s) failed", produto, safra, uf)
+            return f"Erro ao buscar crédito rural de '{produto}': {type(e).__name__}: {e}"
